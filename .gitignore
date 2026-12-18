@@ -1,0 +1,28 @@
+# Secrets & local env
+.env
+*.db
+*.db-shm
+*.db-wal
+
+# Go build outputs
+server/pocketops-relay
+server/pocketops-relay.exe
+server/data/
+
+# Android Gradle & IDE outputs
+android/.gradle/
+android/build/
+android/app/build/
+android/.idea/
+android/*.iml
+android/local.properties
+android/app/release/
+*.keystore
+*.jks
+*.apk
+*.aab
+
+# OS & logs
+.DS_Store
+Thumbs.db
+*.log

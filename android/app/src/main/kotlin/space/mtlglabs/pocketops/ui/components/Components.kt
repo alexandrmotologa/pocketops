@@ -214,6 +214,7 @@ fun PinChallengeDialog(
     onDismiss: () -> Unit
 ) {
     var entered by remember(challenge.approval.id, challenge.errorMessage) { mutableStateOf("") }
+    val isLocked = challenge.lockoutSeconds > 0L
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -333,6 +334,7 @@ fun PinChallengeDialog(
                                     "CLR" -> {
                                         OutlinedButton(
                                             onClick = { entered = "" },
+                                            enabled = !isLocked,
                                             shape = RoundedCornerShape(14.dp),
                                             modifier = Modifier
                                                 .size(width = 72.dp, height = 52.dp)
@@ -348,6 +350,7 @@ fun PinChallengeDialog(
                                                     entered = entered.dropLast(1)
                                                 }
                                             },
+                                            enabled = !isLocked,
                                             modifier = Modifier
                                                 .size(width = 72.dp, height = 52.dp)
                                                 .border(
@@ -373,6 +376,7 @@ fun PinChallengeDialog(
                                                     }
                                                 }
                                             },
+                                            enabled = !isLocked,
                                             colors = ButtonDefaults.buttonColors(
                                                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                                 contentColor = MaterialTheme.colorScheme.onSurface

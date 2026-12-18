@@ -205,7 +205,7 @@ private fun PocketOpsRoot(
                     NavTab.SETTINGS -> MobileSettingsScreen(
                         state = state,
                         onSaveRelayConfig = vm::updateRelayConfig,
-                        onTestConnection = vm::testRelayConnection,
+                        onTestConnection = { url, token -> vm.testRelayConnection(url, token) },
                         onUpdatePin = vm::updatePin,
                         onToggleBiometric = vm::setBiometricEnabled,
                         onToggleOffline = vm::setSimulateOffline,

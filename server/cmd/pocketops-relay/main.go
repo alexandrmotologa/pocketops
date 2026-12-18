@@ -27,10 +27,7 @@ func main() {
 	}
 	defer st.Close()
 
-	demoCallback := ""
-	if cfg.EnableDemoSink && cfg.AllowLocalCallbacks {
-		demoCallback = "http://" + cfg.ListenAddr + "/api/callback-sink"
-	}
+	demoCallback := cfg.DemoCallbackURL()
 	seeded, err := st.SeedIfEmpty(context.Background(), time.Now().UTC(), demoCallback)
 	if err != nil {
 		log.Fatalf("failed to seed store: %v", err)

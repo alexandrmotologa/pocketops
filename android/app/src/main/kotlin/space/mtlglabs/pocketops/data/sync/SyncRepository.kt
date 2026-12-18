@@ -186,10 +186,31 @@ class RoomLocalSyncStore(private val dao: PocketOpsDao) : LocalSyncStore {
     }
 }
 
-class RetrofitRemoteRelayGateway : RemoteRelayGateway {
+class RetrofitRemoteRelayGateway(
+    tokenProvider: () -> String = { "" }
+) : RemoteRelayGateway {
+    private val lock = Any()
+    @Volatile
+    private var currentToken: String = tokenProvider()
+
+    private val sharedClient = RelayClientFactory.buildOkHttpClient { currentToken }
+
+    private var cachedBaseUrl: String? = null
+    private var cachedApi: RelayApi? = null
+
     private fun apiFor(settings: RelaySettings): RelayApi {
-        val client = RelayClientFactory.buildOkHttpClient { settings.apiToken }
-        return RelayClientFactory.createApi(settings.relayBaseUrl, client)
+        currentToken = settings.apiToken
+        val normalizedUrl = settings.relayBaseUrl.trim().trimEnd('/')
+        synchronized(lock) {
+            val existing = cachedApi
+            if (existing != null && cachedBaseUrl == normalizedUrl) {
+                return existing
+            }
+            val created = RelayClientFactory.createApi(normalizedUrl, sharedClient)
+            cachedBaseUrl = normalizedUrl
+            cachedApi = created
+            return created
+        }
     }
 
     override suspend fun checkHealth(settings: RelaySettings): Result<HealthDto> = runCatching {

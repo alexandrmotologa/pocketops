@@ -342,10 +342,7 @@ func (s *Server) handleListCallbackSink(w http.ResponseWriter, r *http.Request) 
 }
 
 func (s *Server) demoCallbackURL() string {
-	if !s.cfg.EnableDemoSink || !s.cfg.AllowLocalCallbacks {
-		return ""
-	}
-	return "http://" + s.cfg.ListenAddr + "/api/callback-sink"
+	return s.cfg.DemoCallbackURL()
 }
 
 func (s *Server) withAuth(next http.HandlerFunc) http.HandlerFunc {

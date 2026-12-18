@@ -218,6 +218,12 @@ class PocketOpsViewModelTest {
         assertEquals(0, vm.uiState.value.filteredApprovals.size)
         assertEquals(SyncState.SYNCED, vm.uiState.value.auditEntries.first().syncState)
 
+        // Rejects remote cleartext http:// URL without mutating settings
+        vm.updateRelayConfig("http://prod.example.com:8088", "", "alex.m@mtlglabs.space")
+        advanceUntilIdle()
+        assertEquals("http://10.0.2.2:8088", settingsState.value.relayBaseUrl)
+        assertNotNull(vm.uiState.value.snackbarMessage)
+
         collector.cancel()
     }
 }

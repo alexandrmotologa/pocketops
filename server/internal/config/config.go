@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"crypto/rand"
 	"encoding/hex"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -57,6 +58,21 @@ func Load() Config {
 		LLMAPIKey:           strings.TrimSpace(os.Getenv("POCKETOPS_LLM_API_KEY")),
 		LLMModel:            getEnv("POCKETOPS_LLM_MODEL", "gpt-4o-mini"),
 	}
+}
+
+// DemoCallbackURL returns the normalized loopback callback sink URL when enabled.
+func (c Config) DemoCallbackURL() string {
+	if !c.EnableDemoSink || !c.AllowLocalCallbacks {
+		return ""
+	}
+	host, port, err := net.SplitHostPort(c.ListenAddr)
+	if err != nil {
+		return "http://" + c.ListenAddr + "/api/callback-sink"
+	}
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		host = "127.0.0.1"
+	}
+	return "http://" + net.JoinHostPort(host, port) + "/api/callback-sink"
 }
 
 func getEnv(key, fallback string) string {

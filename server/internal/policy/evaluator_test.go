@@ -48,6 +48,28 @@ func TestEvaluate_DeterministicRules(t *testing.T) {
 		if res.RiskTier != domain.RiskStandard {
 			t.Fatalf("got risk %s, want STANDARD", res.RiskTier)
 		}
+		if !strings.Contains(res.PolicyDelta, "10.0%") {
+			t.Fatalf("expected percentage utilization delta, got %q", res.PolicyDelta)
+		}
+	})
+
+	t.Run("support USD RMA formats currency instead of percent", func(t *testing.T) {
+		res := Evaluate(context.Background(), cfg, domain.InjectEventRequest{
+			WorkflowName:    "Linear RMA",
+			Category:        domain.CategorySupport,
+			Title:           "Expedited Hardware RMA",
+			Requester:       "Depot #9",
+			ProposedAction:  "Ship replacement scanner",
+			RequestedAmount: 120,
+			PolicyCapAmount: 50,
+			Currency:        "USD",
+		})
+		if res.RiskTier != domain.RiskCritical {
+			t.Fatalf("got risk %s, want CRITICAL (2.4x cap)", res.RiskTier)
+		}
+		if strings.Contains(res.PolicyDelta, "%") || !strings.Contains(res.PolicyDelta, "USD 120.00") {
+			t.Fatalf("expected USD formatting, got %q", res.PolicyDelta)
+		}
 	})
 
 	t.Run("ops production deploy escalates to critical", func(t *testing.T) {

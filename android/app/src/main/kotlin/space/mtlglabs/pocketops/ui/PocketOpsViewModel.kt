@@ -25,6 +25,8 @@ import space.mtlglabs.pocketops.domain.AuditEntry
 import space.mtlglabs.pocketops.domain.AuthMethod
 import space.mtlglabs.pocketops.domain.DecisionAction
 import space.mtlglabs.pocketops.domain.RelaySettings
+import space.mtlglabs.pocketops.domain.RelayUrlValidation
+import space.mtlglabs.pocketops.domain.RelayUrlValidator
 import space.mtlglabs.pocketops.domain.RiskPolicyEngine
 import space.mtlglabs.pocketops.domain.RiskTier
 import space.mtlglabs.pocketops.domain.SyncState
@@ -41,7 +43,8 @@ data class PinChallengeState(
     val editedReply: String,
     val reason: String,
     val errorMessage: String? = null,
-    val lockoutSeconds: Long = 0L
+    val lockoutSeconds: Long = 0L,
+    val lockoutUntilEpochMs: Long = 0L
 )
 
 data class PocketOpsUiState(
@@ -111,6 +114,10 @@ class PocketOpsViewModel(
 
     private var activeSse: EventSource? = null
     private var sseJob: Job? = null
+    private var sseBackoffIndex = 0
+    private val sharedSseClient by lazy {
+        SseStreamClient(RelayClientFactory.buildOkHttpClient { settingsFlow.value.apiToken })
+    }
 
     val uiState: StateFlow<PocketOpsUiState> = combine(
         repository.approvals,
@@ -155,6 +162,20 @@ class PocketOpsViewModel(
             catOk && riskOk && queryOk
         }
 
+        val resolvedChallenge = trans.pinChallenge?.let { ch ->
+            if (ch.lockoutUntilEpochMs > nowMs) {
+                val remSec = ((ch.lockoutUntilEpochMs - nowMs) + 999L) / 1000L
+                ch.copy(
+                    lockoutSeconds = remSec,
+                    errorMessage = "PIN locked for ${remSec}s after 5 failed attempts."
+                )
+            } else if (ch.lockoutUntilEpochMs > 0L) {
+                ch.copy(lockoutSeconds = 0L, lockoutUntilEpochMs = 0L, errorMessage = null)
+            } else {
+                ch
+            }
+        }
+
         PocketOpsUiState(
             activeTab = criteria.tab,
             selectedCategory = criteria.category,
@@ -171,7 +192,7 @@ class PocketOpsViewModel(
             sseConnected = trans.sseConnected,
             connectionBanner = trans.connectionBanner,
             snackbarMessage = trans.snackbarMessage,
-            pinChallenge = trans.pinChallenge
+            pinChallenge = resolvedChallenge
         )
     }.stateIn(
         scope = viewModelScope,
@@ -382,11 +403,13 @@ class PocketOpsViewModel(
                 }
             }
             is PinVerifyResult.LockedOut -> {
+                val lockedUntil = System.currentTimeMillis() + (res.remainingSeconds * 1000L)
                 transient.update {
                     it.copy(
                         pinChallenge = challenge.copy(
                             errorMessage = "PIN locked for ${res.remainingSeconds}s after 5 failed attempts.",
-                            lockoutSeconds = res.remainingSeconds
+                            lockoutSeconds = res.remainingSeconds,
+                            lockoutUntilEpochMs = lockedUntil
                         )
                     )
                 }
@@ -442,17 +465,26 @@ class PocketOpsViewModel(
     }
 
     fun updateRelayConfig(url: String, token: String, operatorName: String) {
-        updateSettingsAction {
-            it.copy(
-                relayBaseUrl = url,
-                apiToken = token,
-                operatorName = operatorName
-            )
-        }
-        transient.update { it.copy(snackbarMessage = "Relay configuration saved.") }
-        if (enableLiveSync) {
-            reconnectSse()
-            refresh()
+        when (val validation = RelayUrlValidator.validate(url)) {
+            is RelayUrlValidation.Invalid -> {
+                transient.update { it.copy(snackbarMessage = validation.message) }
+                return
+            }
+            is RelayUrlValidation.Valid -> {
+                updateSettingsAction {
+                    it.copy(
+                        relayBaseUrl = validation.normalizedUrl,
+                        apiToken = token,
+                        operatorName = operatorName
+                    )
+                }
+                transient.update { it.copy(snackbarMessage = "Relay configuration saved.") }
+                if (enableLiveSync) {
+                    sseBackoffIndex = 0
+                    reconnectSse()
+                    refresh()
+                }
+            }
         }
     }
 
@@ -486,10 +518,23 @@ class PocketOpsViewModel(
         transient.update { it.copy(snackbarMessage = "Critical approval PIN updated.") }
     }
 
-    fun testRelayConnection() {
+    fun testRelayConnection(
+        candidateUrl: String = settingsFlow.value.relayBaseUrl,
+        candidateToken: String = settingsFlow.value.apiToken
+    ) {
+        val validation = RelayUrlValidator.validate(candidateUrl)
+        if (validation is RelayUrlValidation.Invalid) {
+            transient.update { it.copy(snackbarMessage = validation.message) }
+            return
+        }
+        val validUrl = (validation as RelayUrlValidation.Valid).normalizedUrl
+        val probeSettings = settingsFlow.value.copy(
+            relayBaseUrl = validUrl,
+            apiToken = candidateToken.trim()
+        )
         viewModelScope.launch {
             transient.update { it.copy(isRefreshing = true) }
-            repository.testConnection(settingsFlow.value)
+            repository.testConnection(probeSettings)
                 .onSuccess { health ->
                     transient.update {
                         it.copy(
@@ -540,17 +585,44 @@ class PocketOpsViewModel(
         activeSse?.cancel()
         val settings = settingsFlow.value
         if (settings.simulateOffline) return
+        if (RelayUrlValidator.validate(settings.relayBaseUrl) is RelayUrlValidation.Invalid) {
+            transient.update { it.copy(sseConnected = false) }
+            return
+        }
 
         sseJob = viewModelScope.launch {
-            val client = RelayClientFactory.buildOkHttpClient { settingsFlow.value.apiToken }
-            val sse = SseStreamClient(client)
-            activeSse = sse.connect(
+            activeSse = sharedSseClient.connect(
                 baseUrl = settings.relayBaseUrl,
                 onEvent = { refresh() },
                 onStateChange = { connected ->
-                    transient.update { it.copy(sseConnected = connected) }
-                }
+                    val wasConnected = transient.value.sseConnected
+                    if (connected) sseBackoffIndex = 0
+                    transient.update {
+                        it.copy(
+                            sseConnected = connected,
+                            connectionBanner = if (connected && !settingsFlow.value.simulateOffline) null else it.connectionBanner
+                        )
+                    }
+                    if (connected && !wasConnected) {
+                        refresh()
+                    }
+                },
+                onDisconnected = { scheduleSseReconnect() }
             )
+        }
+    }
+
+    private fun scheduleSseReconnect() {
+        if (!enableLiveSync || settingsFlow.value.simulateOffline) return
+        val delaysMs = longArrayOf(3_000L, 6_000L, 15_000L)
+        val waitMs = delaysMs[sseBackoffIndex.coerceAtMost(delaysMs.lastIndex)]
+        if (sseBackoffIndex < delaysMs.lastIndex) {
+            sseBackoffIndex++
+        }
+        sseJob?.cancel()
+        sseJob = viewModelScope.launch {
+            delay(waitMs)
+            reconnectSse()
         }
     }
 

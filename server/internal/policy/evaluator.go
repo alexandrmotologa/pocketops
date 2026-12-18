@@ -62,6 +62,9 @@ func Evaluate(ctx context.Context, cfg config.Config, req domain.InjectEventRequ
 		} else if req.RequestedAmount >= 250 {
 			risk = domain.RiskCritical
 			delta = fmt.Sprintf("%s %.2f exceeds high-value threshold (250.00)", currency, req.RequestedAmount)
+		} else if req.PolicyCapAmount > 0 && req.RequestedAmount > 0 {
+			pct := (req.RequestedAmount / req.PolicyCapAmount) * 100
+			delta = fmt.Sprintf("Within %s %.2f cap (%.0f%% utilization)", currency, req.PolicyCapAmount, pct)
 		}
 	case domain.CategoryHR:
 		if req.PolicyCapAmount > 0 && req.RequestedAmount > req.PolicyCapAmount {
@@ -72,6 +75,9 @@ func Evaluate(ctx context.Context, cfg config.Config, req domain.InjectEventRequ
 			strings.Contains(strings.ToLower(req.Title+req.ProposedAction), "salary") {
 			risk = domain.RiskCritical
 			delta = "Payroll override requires dual-factor manager sign-off"
+		} else if req.PolicyCapAmount > 0 && req.RequestedAmount > 0 {
+			pct := (req.RequestedAmount / req.PolicyCapAmount) * 100
+			delta = fmt.Sprintf("Within %s %.2f cap (%.0f%% utilization)", currency, req.PolicyCapAmount, pct)
 		}
 	case domain.CategoryOps:
 		lower := strings.ToLower(req.Title + " " + req.ProposedAction)
@@ -80,18 +86,38 @@ func Evaluate(ctx context.Context, cfg config.Config, req domain.InjectEventRequ
 			delta = "Production infrastructure change outside standard maintenance window"
 		}
 	case domain.CategorySupport:
+		isPct := strings.EqualFold(currency, "PCT")
 		if req.PolicyCapAmount > 0 && req.RequestedAmount > req.PolicyCapAmount {
 			over := req.RequestedAmount - req.PolicyCapAmount
-			delta = fmt.Sprintf("%.1f%% credit vs %.1f%% cap (+%.1f%%)", req.RequestedAmount, req.PolicyCapAmount, over)
-			if over >= 5.0 || req.RequestedAmount >= 20 {
-				risk = domain.RiskCritical
+			if isPct {
+				delta = fmt.Sprintf("%.1f%% credit vs %.1f%% cap (+%.1f%%)", req.RequestedAmount, req.PolicyCapAmount, over)
+				if over >= 5.0 || req.RequestedAmount >= 20 {
+					risk = domain.RiskCritical
+				}
+			} else {
+				ratio := req.RequestedAmount / req.PolicyCapAmount
+				delta = fmt.Sprintf("%s %.2f requested vs %.2f cap (+%.2f / %.1fx)", currency, req.RequestedAmount, req.PolicyCapAmount, over, ratio)
+				if req.RequestedAmount >= 250 || ratio >= 2.0 {
+					risk = domain.RiskCritical
+				}
+			}
+		} else if req.PolicyCapAmount > 0 && req.RequestedAmount > 0 {
+			if isPct {
+				delta = fmt.Sprintf("Within %.1f%% retention cap (%.1f%% requested)", req.PolicyCapAmount, req.RequestedAmount)
+			} else {
+				pct := (req.RequestedAmount / req.PolicyCapAmount) * 100
+				delta = fmt.Sprintf("Within %s %.2f cap (%.0f%% utilization)", currency, req.PolicyCapAmount, pct)
 			}
 		}
 	}
 
 	if policyLimit == "" {
 		if req.PolicyCapAmount > 0 {
-			policyLimit = fmt.Sprintf("%s %.2f policy ceiling", currency, req.PolicyCapAmount)
+			if strings.EqualFold(currency, "PCT") {
+				policyLimit = fmt.Sprintf("%.1f%% credit allowance", req.PolicyCapAmount)
+			} else {
+				policyLimit = fmt.Sprintf("%s %.2f policy ceiling", currency, req.PolicyCapAmount)
+			}
 		} else {
 			policyLimit = "Standard departmental approval threshold"
 		}
@@ -217,7 +243,9 @@ func enrichWithLLM(ctx context.Context, cfg config.Config, req domain.InjectEven
 	if err := json.Unmarshal([]byte(envelope.Choices[0].Message.Content), &out); err != nil {
 		return llmEnrichmentResponse{}, err
 	}
-	if strings.TrimSpace(out.Rationale) == "" || out.Confidence <= 0 || out.Confidence > 1.0 {
+	out.Rationale = strings.TrimSpace(out.Rationale)
+	out.SuggestedReply = strings.TrimSpace(out.SuggestedReply)
+	if out.Rationale == "" || len(out.Rationale) > 280 || len(out.SuggestedReply) > 400 || out.Confidence <= 0 || out.Confidence > 1.0 {
 		return llmEnrichmentResponse{}, errors.New("llm schema validation failed")
 	}
 	return out, nil

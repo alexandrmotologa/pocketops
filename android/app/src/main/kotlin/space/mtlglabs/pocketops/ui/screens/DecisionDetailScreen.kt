@@ -78,6 +78,7 @@ fun DecisionDetailScreen(
     val resolvedAction = RiskPolicyEngine.resolveAction(approval.proposedReply, draftReply)
     val gate = RiskPolicyEngine.evaluateGate(approval, resolvedAction)
     val isEdited = resolvedAction == DecisionAction.EDIT_AND_APPROVE
+    val isPending = approval.status == ApprovalStatus.PENDING
 
     if (showRejectDialog) {
         AlertDialog(
@@ -350,18 +351,39 @@ fun DecisionDetailScreen(
                     OutlinedTextField(
                         value = draftReply,
                         onValueChange = { draftReply = it },
+                        enabled = isPending,
                         minLines = 3,
                         maxLines = 6,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
 
+                    if (isEdited) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Original AI draft: ${approval.proposedReply}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(8.dp)
+                            )
+                        }
+                    }
+
                     Spacer(modifier = Modifier.height(6.dp))
 
                     Text(
-                        text = gate.reason,
+                        text = if (isPending) {
+                            gate.reason
+                        } else {
+                            "Finalized as ${approval.status.name} by ${approval.decidedBy.ifBlank { "peer operator" }}."
+                        },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (isPending) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
                     )
                 }
             }
@@ -387,7 +409,7 @@ fun DecisionDetailScreen(
             ) {
                 OutlinedButton(
                     onClick = { showRejectDialog = true },
-                    enabled = !isSubmitting,
+                    enabled = isPending && !isSubmitting,
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.colorScheme.error
@@ -403,7 +425,7 @@ fun DecisionDetailScreen(
 
                 Button(
                     onClick = { onApproveClick(resolvedAction, draftReply) },
-                    enabled = !isSubmitting && draftReply.isNotBlank(),
+                    enabled = isPending && !isSubmitting && draftReply.isNotBlank(),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (gate.requiresStrongAuth) {

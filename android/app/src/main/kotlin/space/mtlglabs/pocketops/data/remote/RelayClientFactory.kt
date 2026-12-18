@@ -60,13 +60,19 @@ class SseStreamClient(
     fun connect(
         baseUrl: String,
         onEvent: (eventType: String) -> Unit,
-        onStateChange: (connected: Boolean) -> Unit
-    ): EventSource {
+        onStateChange: (connected: Boolean) -> Unit,
+        onDisconnected: () -> Unit = {}
+    ): EventSource? {
         val url = baseUrl.trim().trimEnd('/') + "/api/events/stream"
-        val request = Request.Builder()
-            .url(url)
-            .header("Accept", "text/event-stream")
-            .build()
+        val request = runCatching {
+            Request.Builder()
+                .url(url)
+                .header("Accept", "text/event-stream")
+                .build()
+        }.getOrNull() ?: run {
+            onStateChange(false)
+            return null
+        }
 
         return EventSources.createFactory(sseClient).newEventSource(
             request,
@@ -88,10 +94,12 @@ class SseStreamClient(
 
                 override fun onClosed(eventSource: EventSource) {
                     onStateChange(false)
+                    onDisconnected()
                 }
 
                 override fun onFailure(eventSource: EventSource, t: Throwable?, response: Response?) {
                     onStateChange(false)
+                    onDisconnected()
                 }
             }
         )

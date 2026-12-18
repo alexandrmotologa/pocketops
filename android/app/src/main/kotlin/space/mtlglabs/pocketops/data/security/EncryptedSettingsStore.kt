@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import space.mtlglabs.pocketops.domain.RelaySettings
+import space.mtlglabs.pocketops.domain.RelayUrlValidation
+import space.mtlglabs.pocketops.domain.RelayUrlValidator
 
 /**
  * Keystore-backed storage for Relay settings, API bearer token, and salted PIN hash state.
@@ -101,12 +103,12 @@ class EncryptedSettingsStore(context: Context) : PinStorage {
         private const val KEY_PIN_LOCKED_UNTIL = "pin_locked_until"
 
         fun normalizeBaseUrl(raw: String): String {
-            val trimmed = raw.trim().trimEnd('/')
-            if (trimmed.isEmpty()) return DEFAULT_RELAY_URL
-            return if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-                trimmed
-            } else {
-                "http://$trimmed"
+            return when (val res = RelayUrlValidator.validate(raw)) {
+                is RelayUrlValidation.Valid -> res.normalizedUrl
+                is RelayUrlValidation.Invalid -> {
+                    val trimmed = raw.trim().trimEnd('/')
+                    if (trimmed.isEmpty()) DEFAULT_RELAY_URL else trimmed
+                }
             }
         }
     }

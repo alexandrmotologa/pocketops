@@ -40,6 +40,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import space.mtlglabs.pocketops.domain.RelaySettings
+import space.mtlglabs.pocketops.domain.RelayUrlValidation
+import space.mtlglabs.pocketops.domain.RelayUrlValidator
 import space.mtlglabs.pocketops.ui.PocketOpsUiState
 import space.mtlglabs.pocketops.ui.theme.PocketOpsTheme
 
@@ -47,7 +49,7 @@ import space.mtlglabs.pocketops.ui.theme.PocketOpsTheme
 fun MobileSettingsScreen(
     state: PocketOpsUiState,
     onSaveRelayConfig: (url: String, token: String, operator: String) -> Unit,
-    onTestConnection: () -> Unit,
+    onTestConnection: (url: String, token: String) -> Unit,
     onUpdatePin: (String) -> Unit,
     onToggleBiometric: (Boolean) -> Unit,
     onToggleOffline: (Boolean) -> Unit,
@@ -59,6 +61,8 @@ fun MobileSettingsScreen(
     var tokenInput by remember(settings.apiToken) { mutableStateOf(settings.apiToken) }
     var operatorInput by remember(settings.operatorName) { mutableStateOf(settings.operatorName) }
     var newPinInput by remember { mutableStateOf("") }
+    val urlValidation = RelayUrlValidator.validate(urlInput)
+    val urlError = (urlValidation as? RelayUrlValidation.Invalid)?.message
 
     Column(
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -94,7 +98,10 @@ fun MobileSettingsScreen(
                     value = urlInput,
                     onValueChange = { urlInput = it },
                     label = { Text("Relay Base URL") },
-                    supportingText = { Text("Default emulator host: http://10.0.2.2:8088") },
+                    isError = urlError != null,
+                    supportingText = {
+                        Text(urlError ?: "Default emulator host: http://10.0.2.2:8088")
+                    },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -124,8 +131,8 @@ fun MobileSettingsScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     OutlinedButton(
-                        onClick = onTestConnection,
-                        enabled = !state.isRefreshing,
+                        onClick = { onTestConnection(urlInput, tokenInput) },
+                        enabled = !state.isRefreshing && urlError == null,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .weight(1f)
@@ -138,6 +145,7 @@ fun MobileSettingsScreen(
 
                     Button(
                         onClick = { onSaveRelayConfig(urlInput, tokenInput, operatorInput) },
+                        enabled = urlError == null,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .weight(1.2f)
@@ -297,7 +305,7 @@ private fun MobileSettingsPreview() {
         MobileSettingsScreen(
             state = PocketOpsUiState(settings = RelaySettings()),
             onSaveRelayConfig = { _, _, _ -> },
-            onTestConnection = {},
+            onTestConnection = { _, _ -> },
             onUpdatePin = {},
             onToggleBiometric = {},
             onToggleOffline = {},

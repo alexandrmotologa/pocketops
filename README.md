@@ -25,11 +25,10 @@ PocketOps lets managers review paused enterprise AI and n8n workflow decisions o
 
 ## Ecosystem Positioning
 
-An audit across existing projects in `B:\workgit` confirms zero overlap:
+Clear functional boundaries with companion mobile and automation projects:
 
-- `oneira`, `soma`, `soma-workouts`, and `aislesyncapp` are consumer sleep, nutrition, fitness, and grocery mobile apps.
-- `blepulse`, `privacymesh`, and `stealth-voice-copilot` are Bluetooth diagnostics, privacy networking, and voice utilities on Android.
-- `flowweaver`, `hookrelay`, `hook-trap`, and `n8nflow-guard` are server-side Go or Python webhook reliability proxies, outbound delivery engines, request inspectors, and static n8n JSON linters.
+- [`blepulse`](https://github.com/alexandrmotologa/blepulse), [`privacymesh`](https://github.com/alexandrmotologa/privacymesh), and [`stealth-voice-copilot`](https://github.com/alexandrmotologa/stealth-voice-copilot) are Bluetooth diagnostics, privacy networking, and voice utilities on Android.
+- [`flowweaver`](https://github.com/alexandrmotologa/flowweaver), [`hookrelay`](https://github.com/alexandrmotologa/hookrelay), [`hook-trap`](https://github.com/alexandrmotologa/hook-trap), and [`n8nflow-guard`](https://github.com/alexandrmotologa/n8nflow-guard) are server-side Go or Python webhook reliability proxies, outbound delivery engines, request inspectors, and static n8n JSON linters.
 - `pocketops` is a dedicated native Android Kotlin and Jetpack Compose enterprise approval client paired with a Go sync relay for mobile human-in-the-loop authorization, offline outbox queuing, and HMAC-signed callback dispatch.
 
 ## Core Capabilities

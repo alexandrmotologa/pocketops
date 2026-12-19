@@ -12,11 +12,10 @@ When an enterprise AI workflow pauses for a mandatory human approval (high-value
 2. **All-or-nothing mobile messages:** Raw chat alerts lack structured before/after financial diffs, policy risk tags, or editable response text, causing either blind rubber-stamping or delayed phone calls.
 3. **Unverified mobile actions:** Simple link clicks inside messaging apps offer no local PIN/Biometric lock, offline-queued conflict resolution, or signed audit receipts back to the company workflow engine.
 
-### 1.2 Ecosystem Audit Across `B:\workgit` (0% Overlap)
-An audit of existing mobile and automation repositories in `B:\workgit` confirms zero functional duplication:
-- `oneira` / `soma` / `soma-workouts` / `aislesyncapp`: Consumer health, sleep journaling, workout tracking, and grocery aisle apps.
-- `blepulse` / `privacymesh` / `stealth-voice-copilot`: Bluetooth Low Energy diagnostics, privacy mesh networking, and voice copilot Android utilities.
-- `flowweaver` / `hookrelay` / `hook-trap` / `n8nflow-guard`: Server-side Go/Python webhook reliability proxies, outbound delivery engines, request debuggers, and static n8n JSON linters.
+### 1.2 Ecosystem Positioning (0% Overlap)
+Clear functional boundaries with companion mobile and automation repositories:
+- [`blepulse`](https://github.com/alexandrmotologa/blepulse) / [`privacymesh`](https://github.com/alexandrmotologa/privacymesh) / [`stealth-voice-copilot`](https://github.com/alexandrmotologa/stealth-voice-copilot): Bluetooth Low Energy diagnostics, privacy mesh networking, and voice copilot Android utilities.
+- [`flowweaver`](https://github.com/alexandrmotologa/flowweaver) / [`hookrelay`](https://github.com/alexandrmotologa/hookrelay) / [`hook-trap`](https://github.com/alexandrmotologa/hook-trap) / [`n8nflow-guard`](https://github.com/alexandrmotologa/n8nflow-guard): Server-side Go/Python webhook reliability proxies, outbound delivery engines, request debuggers, and static n8n JSON linters.
 - `pocketops` (this project): Dedicated **Native Android Kotlin (`Jetpack Compose` + `Material 3` + `Room` local offline cache + `BiometricPrompt`/PIN Gate)** approval client connected over REST + SSE/polling to a real **Go 1.27 Companion Relay API** that bridges n8n/Slack/AI workflows. Managers inspect pending AI decisions directly on mobile (showing AI rationale, confidence score, policy limit breaches, and editable response draft), authorize sensitive actions via Biometric/PIN confirmation, and sync signed decisions back to backend workflows even after temporary offline periods.
 
 ### 1.3 Portfolio, GitHub and LinkedIn Positioning
@@ -90,14 +89,14 @@ Every approval item carries `riskTier`: `"STANDARD"` or `"CRITICAL"` plus `polic
 
 - **Language:** Clean English-only UI (`EN`) across Kotlin Compose strings and Go Relay logs.
 - **Verification Toolchain (Verified Installed Locally):**
-  - `Java 21`, `Android SDK` (`C:\Users\alexander\AppData\Local\Android\Sdk`), `adb.exe`, and `android` CLI (`1.0.15498356`) are present locally.
+  - `Java 21`, Android SDK, `adb`, and `android` CLI are required for local builds and emulator verification.
   - Compile and test strictly via Gradle Wrapper (`./gradlew testDebugUnitTest assembleDebug`) and Go (`go test ./...`), capturing real screens via `android` CLI / emulator (`adb exec-out screencap`) or Jetpack Compose Previews (`android preview render`), strictly avoiding `white-space` wrapping or text truncation across `360dp` and `412dp` mobile widths and enforcing TalkBack `contentDescription` / WCAG touch targets (`>= 48dp`).
-- **Portfolio Integration:** Omit Vercel deploy; publish full Android Gradle project + APK release build instructions + Go companion server on GitHub, capture real mobile UI screenshots & animated emulator/walkthrough GIF (`docs/images/pocketops_demo.gif`), sync `mtlg-site` + `mtlglabs-space`, and broadcast via `B:\workgit\broadcast_x.js`.
+- **Release Distribution:** Omit Vercel deploy; publish full Android Gradle project + APK release build instructions + Go companion server on GitHub, with real mobile UI screenshots and animated emulator/walkthrough GIF (`docs/images/pocketops_demo.gif`).
 
 ## 6. Directory Structure
 
 ```text
-B:\workgit\pocketops\
+pocketops/
 ├── android/
 │   ├── build.gradle.kts
 │   ├── settings.gradle.kts
@@ -136,4 +135,4 @@ B:\workgit\pocketops\
 3. **Phase 3: Jetpack Compose Material 3 UI (`android/app/.../ui/`)**
    - Build all 4 screens with `>= 48dp` touch targets, TalkBack labels, zero text clipping, editable reply diffs, and Biometric/PIN prompt sheet.
 4. **Phase 4: Real APK Compilation, Mobile Screenshots/GIF, Docs & Portfolio Sync**
-   - Verify `./gradlew testDebugUnitTest assembleDebug` + `go test ./...`, boot Android AVD (or render Compose Previews via `android` CLI) to capture real mobile screens and animated walkthrough GIF (`docs/images/pocketops_demo.gif`), create official logo, update README, sync `mtlg-site` + `mtlglabs-space`, and broadcast via `B:\workgit\broadcast_x.js`.
+   - Verify `./gradlew testDebugUnitTest assembleDebug` + `go test ./...`, boot Android AVD (or render Compose Previews via `android` CLI) to capture real mobile screens and animated walkthrough GIF (`docs/images/pocketops_demo.gif`), create official logo, and update README.
